@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Geräteturnen Punkte</title>
+<style>
+  :root {
+    --green: #1e6b3a;
+    --green-light: #2d8a4e;
+    --green-pale: #e8f5ed;
+    --gold: #c9a227;
+    --silver: #8a8a9a;
+    --bronze: #a0522d;
+    --bg: #f2f4f3;
+    --text: #1a1a1a;
+    --text-muted: #666;
+    --border: #d0d8d4;
+    --danger: #c0392b;
+    --shadow: 0 2px 8px rgba(0,0,0,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .app-header { background: var(--green); color: white; padding: 12px 14px 10px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+  .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .header-titles { flex: 1; min-width: 0; }
+  .competition-input, .team-input { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; color: white; padding: 4px 8px; width: 100%; outline: none; font-family: inherit; }
+  .competition-input { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .team-input { font-size: 13px; }
+  .competition-input::placeholder, .team-input::placeholder { color: rgba(255,255,255,0.5); }
+
+  .mode-tabs { display: flex; background: var(--green); padding: 0 14px 10px; gap: 6px; }
+  .mode-tab { flex: 1; background: rgba(255,255,255,0.15); border: none; border-radius: 8px; color: rgba(255,255,255,0.7); padding: 7px 0; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .mode-tab.active { background: white; color: var(--green); }
+
+  .content { padding: 12px 10px; }
+
+  .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: white; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); min-width: 340px; }
+
+  th { background: var(--green); color: white; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 6px; text-align: center; position: relative; user-select: none; white-space: nowrap; }
+  th:first-child { text-align: left; padding-left: 10px; min-width: 120px; }
+  th:last-child { min-width: 50px; }
+  th.col-draggable { cursor: grab; }
+  th.col-drag-active { opacity: 0.4; }
+  th.col-drag-over { background: #28a060; }
+
+  td { padding: 5px 4px; text-align: center; border-bottom: 1px solid #eef1ee; vertical-align: middle; font-size: 13px; }
+  td:first-child { text-align: left; padding-left: 6px; }
+  tr:last-child td { border-bottom: none; }
+  tr.row-drag-active td { background: rgba(30,107,58,0.08); opacity: 0.5; }
+  tr.row-drag-over td { background: rgba(30,107,58,0.15); }
+
+  .name-cell { display: flex; align-items: center; gap: 5px; padding: 2px 0; }
+  .drag-handle { color: #bbb; font-size: 16px; flex-shrink: 0; cursor: grab; padding: 4px 2px; touch-action: none; }
+  .name-info { flex: 1; min-width: 0; }
+  .name-label { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85px; }
+  .name-stats { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+
+  .rank-badge { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex-shrink: 0; color: white; }
+  .rank-1 { background: var(--gold); }
+  .rank-2 { background: var(--silver); }
+  .rank-3 { background: var(--bronze); }
+  .rank-other { background: #c0c8c4; }
+
+  .score-display { display: flex; align-items: center; justify-content: center; background: var(--green-pale); border-radius: 6px; padding: 2px; }
+  .score-btn { background: none; border: none; color: var(--green); font-size: 17px; font-weight: 700; padding: 0 3px; cursor: pointer; min-width: 24px; min-height: 30px; display: flex; align-items: center; justify-content: center; }
+  .score-btn:active { background: rgba(30,107,58,0.2); border-radius: 4px; }
+  .score-val { font-size: 12px; font-weight: 700; color: var(--green); min-width: 32px; text-align: center; cursor: pointer; }
+  .score-val.zero { color: #bbb; font-weight: 400; }
+  .total-cell { font-weight: 800; font-size: 14px; color: var(--green); }
+
+  .add-person-row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .add-name-input { flex: 1; border: 1.5px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; outline: none; background: white; }
+  .add-name-input:focus { border-color: var(--green); }
+  .btn-add { background: var(--green); color: white; border: none; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; flex-shrink: 0; }
+  .btn-add:active { opacity: 0.8; }
+
+  .manage-panel { background: white; border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+  .manage-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #eef1ee; }
+  .manage-item:last-child { border-bottom: none; }
+  .manage-name-input { flex: 1; border: 1.5px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 14px; font-family: inherit; outline: none; }
+  .manage-name-input:focus { border-color: var(--green); }
+  .btn-remove { background: #fde8e8; color: var(--danger); border: none; border-radius: 7px; padding: 7px 11px; font-size: 15px; cursor: pointer; flex-shrink: 0; }
+  .btn-remove:active { background: #fcc; }
+
+  .section-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 14px 0 6px; }
+  .disc-tags-wrap { display: flex; flex-wrap: wrap; }
+  .disc-tag { display: inline-flex; align-items: center; gap: 6px; background: var(--green-pale); border: 1.5px solid #b8dbc6; border-radius: 20px; padding: 5px 10px 5px 8px; font-size: 13px; font-weight: 600; color: var(--green); margin: 3px; cursor: grab; touch-action: none; }
+  .disc-tag.disc-drag-active { opacity: 0.4; }
+  .disc-tag.disc-drag-over { background: #c8ebd6; border-color: var(--green); }
+  .disc-remove { color: var(--danger); cursor: pointer; font-size: 15px; font-weight: 700; line-height: 1; }
+  .disc-add-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .disc-add-input { flex: 1; border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 11px; font-size: 14px; font-family: inherit; outline: none; }
+  .disc-add-input:focus { border-color: var(--green); }
+
+  /* DRAG GHOST */
+  .drag-ghost { position: fixed; pointer-events: none; z-index: 1000; background: white; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); padding: 8px 14px; font-size: 14px; font-weight: 700; color: var(--green); border: 2px solid var(--green); opacity: 0.92; transform: rotate(2deg); white-space: nowrap; }
+
+  /* PICKER */
+  .picker-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: flex-end; justify-content: center; }
+  .picker-overlay.show { display: flex; }
+  .picker-sheet { background: white; border-radius: 18px 18px 0 0; width: 100%; max-width: 500px; padding: 16px 16px 30px; max-height: 70vh; overflow-y: auto; }
+  .picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .picker-title { font-size: 15px; font-weight: 700; }
+  .picker-close { background: #eee; border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .picker-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .picker-val { background: var(--green-pale); border: 1.5px solid #b8dbc6; border-radius: 7px; color: var(--green); font-size: 12px; font-weight: 700; padding: 8px 2px; text-align: center; cursor: pointer; }
+  .picker-val:active { background: var(--green); color: white; }
+  .picker-val.selected { background: var(--green); color: white; border-color: var(--green); }
+
+  /* BILD TAB */
+  .bild-container { text-align: center; }
+  .bild-hint { background: var(--green); color: white; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+  .bild-hint strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .bild-img-wrap { background: white; border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; display: inline-block; max-width: 100%; }
+  .bild-img-wrap img { display: block; max-width: 100%; height: auto; }
+  .bild-refresh { display: block; margin: 12px auto 0; background: var(--green); color: white; border: none; border-radius: 8px; padding: 10px 24px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .bild-refresh:active { opacity: 0.8; }
+
+  .hint { font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="app-header">
+    <div class="header-top">
+      <div class="header-titles">
+        <input class="competition-input" id="competitionName" type="text" placeholder="Wettkampfname" value="Kantonalturntag 2026">
+        <input class="team-input" id="teamName" type="text" placeholder="Teamname" value="Nachwuchs Mädchen">
+      </div>
+    </div>
+  </div>
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="showTab('punkte')">📋 Punkte</button>
+    <button class="mode-tab" onclick="showTab('bild')">📸 Bild</button>
+    <button class="mode-tab" onclick="showTab('verwaltung')">⚙️ Verw.</button>
+  </div>
+
+  <!-- PUNKTE TAB -->
+  <div class="content" id="tab-punkte">
+    <div class="table-wrapper">
+      <table id="scoreTable">
+        <thead><tr id="headerRow"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <p class="hint">≡ Handle gedrückt halten zum Verschieben von Zeilen · ⠿ für Spalten</p>
+  </div>
+
+  <!-- BILD TAB -->
+  <div class="content" id="tab-bild" style="display:none">
+    <div class="bild-container">
+      <div class="bild-hint">
+        <strong>📱 Bild auf iPhone speichern</strong>
+        Bild unten lange antippen → «Foto sichern»
+      </div>
+      <div class="bild-img-wrap">
+        <img id="bildImg" src="" alt="Resultatbild wird geladen…">
+      </div>
+      <button class="bild-refresh" onclick="refreshBild()">🔄 Aktualisieren</button>
+    </div>
+  </div>
+
+  <!-- VERWALTUNG TAB -->
+  <div class="content" id="tab-verwaltung" style="display:none">
+    <div class="section-title">Personen</div>
+    <div class="manage-panel" id="managePersons"></div>
+    <div class="add-person-row">
+      <input class="add-name-input" id="newPersonName" type="text" placeholder="Name hinzufügen…" maxlength="20">
+      <button class="btn-add" onclick="addPerson()">+ Hinzufügen</button>
+    </div>
+    <div class="section-title" style="margin-top:18px">Disziplinen</div>
+    <div class="disc-tags-wrap" id="discTags"></div>
+    <div class="disc-add-row">
+      <input class="disc-add-input" id="newDiscName" type="text" placeholder="Neue Disziplin…" maxlength="16">
+      <button class="btn-add" onclick="addDisc()">+ Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<!-- PICKER -->
+<div class="picker-overlay" id="pickerOverlay">
+  <div class="picker-sheet">
+    <div class="picker-header">
+      <span class="picker-title" id="pickerTitle">Punkte wählen</span>
+      <button class="picker-close" onclick="closePicker()">✕</button>
+    </div>
+    <div class="picker-grid" id="pickerGrid"></div>
+  </div>
+</div>
+
+<script>
+// ─── STANDARDDATEN ────────────────────────────────────────────────────────────
+let persons = ['Lena','Mia','Sara','Julia','Nina','Emma'];
+let disciplines = ['Boden','Ringe','Reck','Sprung'];
+let scores = [
+  [7.80, 6.50, 7.20, 8.10],
+  [8.40, 7.90, 8.20, 7.60],
+  [6.90, 7.20, 6.50, 7.40],
+  [7.50, 8.10, 7.80, 8.30],
+  [8.20, 7.40, 8.50, 7.90],
+  [7.10, 6.80, 7.30, 6.90]
+];
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function fmtScore(v) { return v === 0 ? '–' : v.toFixed(2).replace('.',','); }
+function personTotal(pi) { return (scores[pi]||[]).reduce((s,v)=>s+(v||0),0); }
+function rankings() {
+  const totals = persons.map((_,pi)=>({pi,total:personTotal(pi)}));
+  totals.sort((a,b)=>b.total-a.total);
+  const ranks = new Array(persons.length);
+  let r=1;
+  for(let i=0;i<totals.length;i++){
+    if(i>0&&totals[i].total<totals[i-1].total) r=i+1;
+    ranks[totals[i].pi]=r;
+  }
+  return ranks;
+}
+
+// ─── RENDER TABLE ─────────────────────────────────────────────────────────────
+function render() { renderHeader(); renderBody(); }
+
+function renderHeader() {
+  const hr = document.getElementById('headerRow');
+  hr.innerHTML = '';
+  const thName = document.createElement('th');
+  thName.textContent = 'Name';
+  hr.appendChild(thName);
+  disciplines.forEach((d,di) => {
+    const th = document.createElement('th');
+    th.className = 'col-draggable';
+    th.dataset.di = di;
+    th.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;gap:3px"><span style="font-size:13px;opacity:0.6">⠿</span>${d}</span>`;
+    attachColDrag(th, di);
+    hr.appendChild(th);
+  });
+  const thTotal = document.createElement('th');
+  thTotal.textContent = 'Total';
+  hr.appendChild(thTotal);
+}
+
+function renderBody() {
+  const ranks = rankings();
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  persons.forEach((name,pi) => {
+    const tr = document.createElement('tr');
+    tr.dataset.pi = pi;
+    const rank = ranks[pi];
+    const rankClass = rank===1?'rank-1':rank===2?'rank-2':rank===3?'rank-3':'rank-other';
+    const total = personTotal(pi);
+
+    const tdName = document.createElement('td');
+    tdName.innerHTML = `
+      <div class="name-cell">
+        <span class="drag-handle" data-pi="${pi}">≡</span>
+        <div class="name-info">
+          <div class="name-label" title="${name}">${name}</div>
+          <div class="name-stats">${total.toFixed(2).replace('.',',')} Pkt.</div>
+        </div>
+        <div class="rank-badge ${rankClass}">${rank}</div>
+      </div>`;
+    tr.appendChild(tdName);
+
+    disciplines.forEach((_,di) => {
+      const td = document.createElement('td');
+      const v = scores[pi][di]||0;
+      td.innerHTML = `
+        <div class="score-display">
+          <button class="score-btn" onclick="adjustScore(${pi},${di},-1)">−</button>
+          <span class="score-val${v===0?' zero':''}" onclick="openPicker(${pi},${di})">${fmtScore(v)}</span>
+          <button class="score-btn" onclick="adjustScore(${pi},${di},1)">+</button>
+        </div>`;
+      tr.appendChild(td);
+    });
+
+    const tdTotal = document.createElement('td');
+    tdTotal.className = 'total-cell';
+    tdTotal.textContent = total>0 ? total.toFixed(2).replace('.',',') : '–';
+    tr.appendChild(tdTotal);
+    tbody.appendChild(tr);
+  });
+
+  document.querySelectorAll('.drag-handle[data-pi]').forEach(handle => {
+    attachRowDrag(handle, parseInt(handle.dataset.pi));
+  });
+}
+
+// ─── SCORE ────────────────────────────────────────────────────────────────────
+function adjustScore(pi,di,dir) {
+  let v = (scores[pi][di]||0) + dir*0.05;
+  v = Math.round(v*20)/20;
+  scores[pi][di] = Math.max(0,Math.min(10,v));
+  render();
+}
+
+// ─── PICKER ───────────────────────────────────────────────────────────────────
+function openPicker(pi,di) {
+  document.getElementById('pickerTitle').textContent = `${persons[pi]} – ${disciplines[di]}`;
+  const grid = document.getElementById('pickerGrid');
+  grid.innerHTML = '';
+  let selectedEl = null;
+  for(let i=200; i>=0; i--) {
+    const vr = i/20;
+    const btn = document.createElement('div');
+    const isSel = Math.round((scores[pi][di]||0)*20)===i;
+    btn.className = 'picker-val'+(isSel?' selected':'');
+    btn.textContent = vr.toFixed(2).replace('.',',');
+    btn.onclick = () => { scores[pi][di]=vr; closePicker(); render(); };
+    grid.appendChild(btn);
+    if(isSel) selectedEl = btn;
+  }
+  document.getElementById('pickerOverlay').classList.add('show');
+  // Scroll to selected or to 7.00
+  setTimeout(() => {
+    const sheet = document.querySelector('.picker-sheet');
+    const target = selectedEl || grid.children[Math.round((10-7)/0.05)];
+    if(target) target.scrollIntoView({block:'center', behavior:'instant'});
+    else sheet.scrollTop = 0;
+  }, 30);
+}
+document.getElementById('pickerOverlay').addEventListener('click', e => {
+  if(e.target===document.getElementById('pickerOverlay')) closePicker();
+});
+function closePicker() { document.getElementById('pickerOverlay').classList.remove('show'); }
+
+// ─── TOUCH ROW DRAG ──────────────────────────────────────────────────────────
+let rowDragState = null, rowGhost = null;
+function attachRowDrag(handle, pi) {
+  handle.addEventListener('touchstart', e => rowTouchStart(e, pi), {passive:false});
+}
+function rowTouchStart(e, pi) {
+  e.preventDefault();
+  const touch = e.touches[0];
+  rowDragState = { pi, currentOver: null };
+  rowGhost = document.createElement('div');
+  rowGhost.className = 'drag-ghost';
+  rowGhost.textContent = persons[pi];
+  rowGhost.style.left = (touch.clientX-40)+'px';
+  rowGhost.style.top = (touch.clientY-20)+'px';
+  document.body.appendChild(rowGhost);
+  document.querySelector(`tr[data-pi="${pi}"]`).classList.add('row-drag-active');
+  document.addEventListener('touchmove', rowTouchMove, {passive:false});
+  document.addEventListener('touchend', rowTouchEnd);
+}
+function rowTouchMove(e) {
+  if(!rowDragState) return; e.preventDefault();
+  const touch = e.touches[0];
+  rowGhost.style.left=(touch.clientX-40)+'px'; rowGhost.style.top=(touch.clientY-20)+'px';
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const tr = el?el.closest('tr[data-pi]'):null;
+  const overPi = tr?parseInt(tr.dataset.pi):null;
+  document.querySelectorAll('tr[data-pi]').forEach(r=>r.classList.remove('row-drag-over'));
+  if(overPi!==null&&overPi!==rowDragState.pi){tr.classList.add('row-drag-over');rowDragState.currentOver=overPi;}
+  else rowDragState.currentOver=null;
+}
+function rowTouchEnd() {
+  if(!rowDragState) return;
+  const from=rowDragState.pi, to=rowDragState.currentOver;
+  document.querySelectorAll('tr[data-pi]').forEach(r=>r.classList.remove('row-drag-active','row-drag-over'));
+  if(rowGhost){rowGhost.remove();rowGhost=null;}
+  document.removeEventListener('touchmove',rowTouchMove);
+  document.removeEventListener('touchend',rowTouchEnd);
+  if(to!==null&&to!==from){
+    [persons[from],persons[to]]=[persons[to],persons[from]];
+    [scores[from],scores[to]]=[scores[to],scores[from]];
+    render();
+  }
+  rowDragState=null;
+}
+
+// ─── TOUCH COL DRAG ──────────────────────────────────────────────────────────
+let colDragState=null, colGhost=null;
+function attachColDrag(th, di) {
+  th.addEventListener('touchstart', e=>colTouchStart(e,di), {passive:false});
+  th.addEventListener('mousedown', e=>colMouseStart(e,di));
+}
+function colTouchStart(e,di){
+  e.preventDefault();
+  const touch=e.touches[0];
+  colDragState={di,currentOver:null};
+  colGhost=document.createElement('div');colGhost.className='drag-ghost';colGhost.textContent=disciplines[di];
+  colGhost.style.left=(touch.clientX-40)+'px';colGhost.style.top=(touch.clientY-20)+'px';
+  document.body.appendChild(colGhost);
+  document.querySelector(`th[data-di="${di}"]`).classList.add('col-drag-active');
+  document.addEventListener('touchmove',colTouchMove,{passive:false});
+  document.addEventListener('touchend',colTouchEnd);
+}
+function colTouchMove(e){
+  if(!colDragState)return;e.preventDefault();
+  const touch=e.touches[0];
+  colGhost.style.left=(touch.clientX-40)+'px';colGhost.style.top=(touch.clientY-20)+'px';
+  const el=document.elementFromPoint(touch.clientX,touch.clientY);
+  const th=el?el.closest('th[data-di]'):null;
+  const overDi=th?parseInt(th.dataset.di):null;
+  document.querySelectorAll('th[data-di]').forEach(t=>t.classList.remove('col-drag-over'));
+  if(overDi!==null&&overDi!==colDragState.di){th.classList.add('col-drag-over');colDragState.currentOver=overDi;}
+  else colDragState.currentOver=null;
+}
+function colTouchEnd(){
+  if(!colDragState)return;
+  const from=colDragState.di,to=colDragState.currentOver;
+  document.querySelectorAll('th[data-di]').forEach(t=>t.classList.remove('col-drag-active','col-drag-over'));
+  if(colGhost){colGhost.remove();colGhost=null;}
+  document.removeEventListener('touchmove',colTouchMove);document.removeEventListener('touchend',colTouchEnd);
+  if(to!==null&&to!==from){
+    [disciplines[from],disciplines[to]]=[disciplines[to],disciplines[from]];
+    scores=scores.map(row=>{const nr=[...row];[nr[from],nr[to]]=[nr[to],nr[from]];return nr;});
+    render();
+  }
+  colDragState=null;
+}
+function colMouseStart(e,di){
+  colDragState={di,currentOver:null};
+  colGhost=document.createElement('div');colGhost.className='drag-ghost';colGhost.textContent=disciplines[di];
+  colGhost.style.left=(e.clientX-40)+'px';colGhost.style.top=(e.clientY-20)+'px';document.body.appendChild(colGhost);
+  document.querySelector(`th[data-di="${di}"]`).classList.add('col-drag-active');
+  function mm(e2){colGhost.style.left=(e2.clientX-40)+'px';colGhost.style.top=(e2.clientY-20)+'px';
+    const el=document.elementFromPoint(e2.clientX,e2.clientY);const th=el?el.closest('th[data-di]'):null;
+    const overDi=th?parseInt(th.dataset.di):null;document.querySelectorAll('th[data-di]').forEach(t=>t.classList.remove('col-drag-over'));
+    if(overDi!==null&&overDi!==colDragState.di){th.classList.add('col-drag-over');colDragState.currentOver=overDi;}else colDragState.currentOver=null;}
+  function mu(){const from=colDragState.di,to=colDragState.currentOver;
+    document.querySelectorAll('th[data-di]').forEach(t=>t.classList.remove('col-drag-active','col-drag-over'));
+    colGhost.remove();colGhost=null;document.removeEventListener('mousemove',mm);document.removeEventListener('mouseup',mu);
+    if(to!==null&&to!==from){[disciplines[from],disciplines[to]]=[disciplines[to],disciplines[from]];
+      scores=scores.map(row=>{const nr=[...row];[nr[from],nr[to]]=[nr[to],nr[from]];return nr;});render();}colDragState=null;}
+  document.addEventListener('mousemove',mm);document.addEventListener('mouseup',mu);
+}
+
+// ─── DISC DRAG (Verwaltung) ───────────────────────────────────────────────────
+let discDragState=null,discGhost=null;
+function attachDiscDrag(el,di){
+  el.addEventListener('touchstart',e=>discTouchStart(e,di),{passive:false});
+  el.addEventListener('mousedown',e=>discMouseStart(e,di));
+}
+function discTouchStart(e,di){
+  e.preventDefault();const touch=e.touches[0];
+  discDragState={di,currentOver:null};
+  discGhost=document.createElement('div');discGhost.className='drag-ghost';discGhost.textContent=disciplines[di];
+  discGhost.style.left=(touch.clientX-40)+'px';discGhost.style.top=(touch.clientY-20)+'px';document.body.appendChild(discGhost);
+  document.querySelector(`.disc-tag[data-di="${di}"]`).classList.add('disc-drag-active');
+  document.addEventListener('touchmove',discTouchMove,{passive:false});document.addEventListener('touchend',discTouchEnd);
+}
+function discTouchMove(e){
+  if(!discDragState)return;e.preventDefault();const touch=e.touches[0];
+  discGhost.style.left=(touch.clientX-40)+'px';discGhost.style.top=(touch.clientY-20)+'px';
+  const el=document.elementFromPoint(touch.clientX,touch.clientY);const tag=el?el.closest('.disc-tag[data-di]'):null;
+  const overDi=tag?parseInt(tag.dataset.di):null;document.querySelectorAll('.disc-tag').forEach(t=>t.classList.remove('disc-drag-over'));
+  if(overDi!==null&&overDi!==discDragState.di){tag.classList.add('disc-drag-over');discDragState.currentOver=overDi;}else discDragState.currentOver=null;
+}
+function discTouchEnd(){
+  if(!discDragState)return;const from=discDragState.di,to=discDragState.currentOver;
+  document.querySelectorAll('.disc-tag').forEach(t=>t.classList.remove('disc-drag-active','disc-drag-over'));
+  if(discGhost){discGhost.remove();discGhost=null;}
+  document.removeEventListener('touchmove',discTouchMove);document.removeEventListener('touchend',discTouchEnd);
+  if(to!==null&&to!==from){[disciplines[from],disciplines[to]]=[disciplines[to],disciplines[from]];
+    scores=scores.map(row=>{const nr=[...row];[nr[from],nr[to]]=[nr[to],nr[from]];return nr;});render();renderManage();}discDragState=null;
+}
+function discMouseStart(e,di){
+  discDragState={di,currentOver:null};discGhost=document.createElement('div');discGhost.className='drag-ghost';discGhost.textContent=disciplines[di];
+  discGhost.style.left=(e.clientX-40)+'px';discGhost.style.top=(e.clientY-20)+'px';document.body.appendChild(discGhost);
+  document.querySelector(`.disc-tag[data-di="${di}"]`).classList.add('disc-drag-active');
+  function mm(e2){discGhost.style.left=(e2.clientX-40)+'px';discGhost.style.top=(e2.clientY-20)+'px';
+    const el=document.elementFromPoint(e2.clientX,e2.clientY);const tag=el?el.closest('.disc-tag[data-di]'):null;
+    const overDi=tag?parseInt(tag.dataset.di):null;document.querySelectorAll('.disc-tag').forEach(t=>t.classList.remove('disc-drag-over'));
+    if(overDi!==null&&overDi!==discDragState.di){tag.classList.add('disc-drag-over');discDragState.currentOver=overDi;}else discDragState.currentOver=null;}
+  function mu(){const from=discDragState.di,to=discDragState.currentOver;
+    document.querySelectorAll('.disc-tag').forEach(t=>t.classList.remove('disc-drag-active','disc-drag-over'));
+    discGhost.remove();discGhost=null;document.removeEventListener('mousemove',mm);document.removeEventListener('mouseup',mu);
+    if(to!==null&&to!==from){[disciplines[from],disciplines[to]]=[disciplines[to],disciplines[from]];
+      scores=scores.map(row=>{const nr=[...row];[nr[from],nr[to]]=[nr[to],nr[from]];return nr;});render();renderManage();}discDragState=null;}
+  document.addEventListener('mousemove',mm);document.addEventListener('mouseup',mu);
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+function showTab(tab) {
+  ['punkte','bild','verwaltung'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===tab?'':'none';
+  });
+  document.querySelectorAll('.mode-tab').forEach((btn,i) => {
+    const tabs=['punkte','bild','verwaltung'];
+    btn.classList.toggle('active', tabs[i]===tab);
+  });
+  if(tab==='bild') refreshBild();
+  if(tab==='verwaltung') renderManage();
+}
+
+// ─── BILD TAB ─────────────────────────────────────────────────────────────────
+function refreshBild() {
+  const canvas = buildCanvas();
+  const img = document.getElementById('bildImg');
+  img.src = canvas.toDataURL('image/png');
+}
+
+// ─── VERWALTUNG ───────────────────────────────────────────────────────────────
+function renderManage() {
+  const panel = document.getElementById('managePersons');
+  panel.innerHTML = '';
+  persons.forEach((name,pi)=>{
+    const div=document.createElement('div');div.className='manage-item';
+    div.innerHTML=`<input class="manage-name-input" type="text" value="${name}" maxlength="20"
+      onchange="renamePerson(${pi},this.value)" onblur="renamePerson(${pi},this.value)">
+      <button class="btn-remove" onclick="removePerson(${pi})">🗑</button>`;
+    panel.appendChild(div);
+  });
+  const discWrap=document.getElementById('discTags');discWrap.innerHTML='';
+  disciplines.forEach((d,di)=>{
+    const span=document.createElement('span');span.className='disc-tag';span.dataset.di=di;
+    span.innerHTML=`⠿ ${d} <span class="disc-remove" onclick="removeDisc(${di})">✕</span>`;
+    attachDiscDrag(span,di);discWrap.appendChild(span);
+  });
+}
+function renamePerson(pi,val){val=val.trim();if(val)persons[pi]=val;render();}
+function removePerson(pi){if(persons.length<=1)return;persons.splice(pi,1);scores.splice(pi,1);render();renderManage();}
+function addPerson(){const inp=document.getElementById('newPersonName');const n=inp.value.trim();if(!n)return;persons.push(n);scores.push(disciplines.map(()=>0));inp.value='';render();}
+function addDisc(){const inp=document.getElementById('newDiscName');const n=inp.value.trim();if(!n)return;disciplines.push(n);scores=scores.map(r=>[...r,0]);inp.value='';render();renderManage();}
+function removeDisc(di){if(disciplines.length<=1)return;disciplines.splice(di,1);scores=scores.map(r=>{const nr=[...r];nr.splice(di,1);return nr;});render();renderManage();}
+document.getElementById('newPersonName').addEventListener('keydown',e=>{if(e.key==='Enter')addPerson();});
+document.getElementById('newDiscName').addEventListener('keydown',e=>{if(e.key==='Enter')addDisc();});
+
+// ─── CANVAS EXPORT ────────────────────────────────────────────────────────────
+function roundRect(ctx,x,y,w,h,r){
+  if(typeof r==='number')r=[r,r,r,r];
+  const[tl,tr,br,bl]=r;
+  ctx.beginPath();
+  ctx.moveTo(x+tl,y);ctx.lineTo(x+w-tr,y);ctx.quadraticCurveTo(x+w,y,x+w,y+tr);
+  ctx.lineTo(x+w,y+h-br);ctx.quadraticCurveTo(x+w,y+h,x+w-br,y+h);
+  ctx.lineTo(x+bl,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-bl);
+  ctx.lineTo(x,y+tl);ctx.quadraticCurveTo(x,y,x+tl,y);
+  ctx.closePath();
+}
+
+function buildCanvas() {
+  const competition = document.getElementById('competitionName').value||'Wettkampf';
+  const team = document.getElementById('teamName').value||'Team';
+  const ranks = rankings();
+
+  // Sort persons by rank for display
+  const sortedIdxs = persons.map((_,i)=>i).sort((a,b)=>ranks[a]-ranks[b]);
+
+  const FONT = '-apple-system, BlinkMacSystemFont, Helvetica Neue, sans-serif';
+  const S = 2; // retina scale
+  const PAD = 20;
+  const ROW_H = 44;
+  const HEAD_H = 38;
+  const HEADER_H = 72;
+  const COL_NAME = 140;
+  const COL_DISC = 82;
+  const COL_TOTAL = 64;
+  const tableW = COL_NAME + disciplines.length*COL_DISC + COL_TOTAL;
+  const totalW = PAD*2 + tableW;
+  const totalH = PAD + HEADER_H + 6 + HEAD_H + persons.length*ROW_H + PAD + 20;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = totalW*S; canvas.height = totalH*S;
+  const c = canvas.getContext('2d');
+  c.scale(S,S);
+
+  // Background
+  c.fillStyle = '#f0f3f1';
+  c.fillRect(0,0,totalW,totalH);
+
+  // Header card
+  roundRect(c,PAD,PAD,tableW,HEADER_H,12);
+  c.fillStyle='#1e6b3a'; c.fill();
+  c.fillStyle='white';
+  c.font=`700 18px ${FONT}`;
+  c.textBaseline='top';
+  c.fillText(competition, PAD+14, PAD+12);
+  c.font=`400 13px ${FONT}`;
+  c.fillStyle='rgba(255,255,255,0.82)';
+  c.fillText(team, PAD+14, PAD+36);
+  // date right
+  const dateStr = new Date().toLocaleDateString('de-CH');
+  c.font=`400 11px ${FONT}`;
+  c.fillStyle='rgba(255,255,255,0.6)';
+  c.textAlign='right';
+  c.fillText(dateStr, PAD+tableW-12, PAD+50);
+  c.textAlign='left';
+
+  const tY = PAD + HEADER_H + 6;
+
+  // Table shadow (simulate)
+  c.shadowColor='rgba(0,0,0,0.10)';c.shadowBlur=10*S;c.shadowOffsetY=3;
+  roundRect(c,PAD,tY,tableW,HEAD_H+persons.length*ROW_H,12);
+  c.fillStyle='white';c.fill();
+  c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
+
+  // Table header
+  roundRect(c,PAD,tY,tableW,HEAD_H,[12,12,0,0]);
+  c.fillStyle='#1e6b3a'; c.fill();
+  c.fillStyle='white';
+  c.font=`700 10px ${FONT}`;
+  c.textBaseline='middle';
+  c.fillText('NAME', PAD+48, tY+HEAD_H/2);
+  disciplines.forEach((d,di)=>{
+    c.textAlign='center';
+    c.fillText(d.toUpperCase(), PAD+COL_NAME+di*COL_DISC+COL_DISC/2, tY+HEAD_H/2);
+  });
+  c.textAlign='center';
+  c.fillText('TOTAL', PAD+COL_NAME+disciplines.length*COL_DISC+COL_TOTAL/2, tY+HEAD_H/2);
+  c.textAlign='left';
+
+  // Rows (sorted by rank)
+  sortedIdxs.forEach((pi,rowIdx)=>{
+    const name=persons[pi];
+    const rank=ranks[pi];
+    const total=personTotal(pi);
+    const rowY=tY+HEAD_H+rowIdx*ROW_H;
+
+    // Zebra
+    if(rowIdx%2===1){
+      c.fillStyle='#f5f9f6';
+      c.fillRect(PAD,rowY,tableW,ROW_H);
+    }
+    // Bottom divider
+    if(rowIdx<persons.length-1){
+      c.strokeStyle='#e8ede9';c.lineWidth=0.5;
+      c.beginPath();c.moveTo(PAD,rowY+ROW_H);c.lineTo(PAD+tableW,rowY+ROW_H);c.stroke();
+    }
+
+    // Rank medal/badge
+    const badgeX=PAD+14, badgeY=rowY+ROW_H/2;
+    const badgeColors={1:'#c9a227',2:'#8a8a9a',3:'#a0522d'};
+    const bc=badgeColors[rank]||'#b0b8b4';
+    c.beginPath();c.arc(badgeX,badgeY,11,0,Math.PI*2);
+    c.fillStyle=bc;c.fill();
+    c.fillStyle='white';
+    c.font=`800 ${rank<10?'10':'9'}px ${FONT}`;
+    c.textAlign='center';c.textBaseline='middle';
+    c.fillText(String(rank),badgeX,badgeY);
+
+    // Name
+    c.fillStyle='#1a1a1a';
+    c.font=`600 13px ${FONT}`;
+    c.textAlign='left';c.textBaseline='middle';
+    let dn=name;
+    const maxW=COL_NAME-40;
+    while(c.measureText(dn).width>maxW&&dn.length>1) dn=dn.slice(0,-1)+'…';
+    c.fillText(dn, PAD+30, rowY+ROW_H/2-6);
+    c.fillStyle='#888';
+    c.font=`400 10px ${FONT}`;
+    c.fillText(total.toFixed(2).replace('.',',')+' Pkt.', PAD+30, rowY+ROW_H/2+7);
+
+    // Scores
+    disciplines.forEach((_,di)=>{
+      const v=scores[pi][di]||0;
+      const cx=PAD+COL_NAME+di*COL_DISC;
+      roundRect(c,cx+7,rowY+9,COL_DISC-14,ROW_H-18,5);
+      c.fillStyle=v===0?'#f0f0f0':'#e4f3ea';c.fill();
+      c.fillStyle=v===0?'#ccc':'#1e6b3a';
+      c.font=`${v===0?'400':'700'} 12px ${FONT}`;
+      c.textAlign='center';c.textBaseline='middle';
+      c.fillText(fmtScore(v),cx+COL_DISC/2,rowY+ROW_H/2);
+    });
+
+    // Total
+    const tx=PAD+COL_NAME+disciplines.length*COL_DISC+COL_TOTAL/2;
+    c.fillStyle=rank===1?'#c9a227':rank===2?'#8a8a9a':rank===3?'#a0522d':'#1e6b3a';
+    c.font=`800 14px ${FONT}`;
+    c.textAlign='center';c.textBaseline='middle';
+    c.fillText(total>0?total.toFixed(2).replace('.',','):'–',tx,rowY+ROW_H/2);
+  });
+
+  // Bottom rounded clip
+  roundRect(c,PAD,tY,tableW,HEAD_H+persons.length*ROW_H,12);
+  c.clip();
+
+  return canvas;
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
